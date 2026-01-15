@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analisis Sentimen Ulasan Produk</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  padding:40px 20px;
+  font-family:'Segoe UI',Tahoma,Verdana,sans-serif;
+  background:linear-gradient(135deg,#667eea,#764ba2);
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:flex-start;
+}
+.container{
+  max-width:1200px;
+  width:100%;
+  background:#fff;
+  border-radius:20px;
+  box-shadow:0 20px 60px rgba(0,0,0,.3);
+}
+.header{
+  background:linear-gradient(135deg,#667eea,#764ba2);
+  color:#fff;
+  padding:40px;
+  text-align:center;
+}
+.main-content{padding:40px}
+.input-section,.result-section{
+  background:#f8f9fa;
+  padding:30px;
+  border-radius:15px;
+  margin-bottom:30px;
+}
+label{font-weight:600}
+input,textarea{
+  width:100%;
+  padding:12px;
+  border-radius:10px;
+  border:2px solid #ddd;
+}
+textarea{min-height:120px}
+.analyze-btn{
+  width:100%;
+  padding:15px;
+  border:none;
+  border-radius:10px;
+  background:linear-gradient(135deg,#667eea,#764ba2);
+  color:#fff;
+  font-weight:600;
+  cursor:pointer;
+}
+.result-section{display:none}
+.result-section.show{display:block}
+
+.sentiment-badge{
+  padding:8px 20px;
+  border-radius:20px;
+  font-weight:600;
+}
+.sentiment-positif{background:#d4edda;color:#155724}
+.sentiment-negatif{background:#f8d7da;color:#721c24}
+.sentiment-netral{background:#fff3cd;color:#856404}
+
+.score-bar{
+  background:#ddd;
+  height:28px;
+  border-radius:15px;
+  overflow:hidden;
+}
+.score-fill{
+  height:100%;
+  background:linear-gradient(90deg,#667eea,#764ba2);
+  color:#fff;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  padding-right:10px;
+}
+
+/* Statistik */
+.stats{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:15px;
+  margin-bottom:25px;
+}
+.stat-card{
+  background:#f8f9fa;
+  padding:20px;
+  border-radius:12px;
+  text-align:center;
+}
+.stat-number{
+  font-size:2em;
+  font-weight:bold;
+  color:#667eea;
+}
+
+/* Riwayat */
+.history-item{
+  background:#fff;
+  padding:20px;
+  border-radius:12px;
+  box-shadow:0 2px 8px rgba(0,0,0,.1);
+  margin-bottom:15px;
+  position:relative;
+}
+.delete-btn{
+  position:absolute;
+  right:15px;
+  top:15px;
+  background:#dc3545;
+  color:#fff;
+  border:none;
+  padding:6px 10px;
+  border-radius:6px;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header class="header">
+  <h1>Analisis Sentimen Ulasan Produk</h1>
+  <p>Menggunakan NLP sederhana untuk analisis ulasan pelanggan</p>
+</header>
+
+<main class="main-content">
+
+<section class="input-section">
+<form id="review-form">
+  <label>Nama Produk</label>
+  <input id="product-name" required>
+
+  <label style="margin-top:15px">Ulasan Produk</label>
+  <textarea id="review-text" required></textarea>
+
+  <button class="analyze-btn">Analisis Sentimen</button>
+</form>
+</section>
+
+<section class="result-section" id="result">
+  <h2>Hasil Analisis</h2>
+  <span id="badge" class="sentiment-badge"></span>
+  <p><b>Produk:</b> <span id="r-product"></span></p>
+  <p id="r-review"></p>
+  <div class="score-bar">
+    <div class="score-fill" id="score"></div>
+  </div>
+</section>
+
+<section>
+<h2>Statistik Sentimen</h2>
+<div class="stats">
+  <div class="stat-card"><div class="stat-number" id="total">0</div>Total</div>
+  <div class="stat-card"><div class="stat-number" id="positif">0</div>Positif</div>
+  <div class="stat-card"><div class="stat-number" id="negatif">0</div>Negatif</div>
+  <div class="stat-card"><div class="stat-number" id="netral">0</div>Netral</div>
+</div>
+
+<h2>Riwayat Analisis</h2>
+<div id="history"></div>
+</section>
+
+</main>
+</div>
+
+<script>
+let data = [];
+
+const positive = ['bagus', 'baik', 'hebat', 'luar biasa', 'sempurna', 'memuaskan', 'recommended', 
+      'mantap', 'keren', 'terbaik', 'suka', 'senang', 'puas', 'berkualitas', 'cepat',
+      'ramah', 'responsif', 'excellent', 'amazing', 'great', 'good', 'love', 'best',
+      'fantastic', 'awesome', 'wonderful', 'perfect', 'happy', 'satisfied', 'quality'];
+const negative = ['buruk', 'jelek', 'mengecewakan', 'tidak', 'kurang', 'lambat', 'rusak', 'cacat',
+      'kecewa', 'mahal', 'payah', 'zonk', 'benci', 'bad', 'poor', 'terrible', 'worst',
+      'hate', 'disappointed', 'slow', 'broken', 'defective', 'awful', 'horrible', 'useless'];
+
+function analyze(text){
+  text = text.toLowerCase();
+  let p = positive.filter(w=>text.includes(w)).length;
+  let n = negative.filter(w=>text.includes(w)).length;
+  if(p+n===0) return {s:'Netral',sc:50};
+  let sc = Math.round(p/(p+n)*100);
+  return {s: sc>=60?'Positif':sc<=40?'Negatif':'Netral', sc};
+}
+
+function render(){
+  document.getElementById('history').innerHTML = data.map((d,i)=>`
+    <div class="history-item">
+      <button class="delete-btn" onclick="hapus(${i})">Hapus</button>
+      <b>${d.p}</b><br>
+      "${d.r}"<br>
+      <b>${d.s}</b> (${d.sc}%)
+    </div>
+  `).join('');
+
+  document.getElementById('total').textContent = data.length;
+  document.getElementById('positif').textContent = data.filter(d=>d.s==='Positif').length;
+  document.getElementById('negatif').textContent = data.filter(d=>d.s==='Negatif').length;
+  document.getElementById('netral').textContent = data.filter(d=>d.s==='Netral').length;
+}
+
+function hapus(index){
+  data.splice(index,1);
+  render();
+}
+
+document.getElementById('review-form').addEventListener('submit',function(e){
+  e.preventDefault();
+
+  const product = document.getElementById('product-name').value;
+  const review = document.getElementById('review-text').value;
+
+  const {s,sc} = analyze(review);
+
+  document.getElementById('badge').className = 'sentiment-badge sentiment-' + s.toLowerCase();
+  document.getElementById('badge').textContent = s;
+  document.getElementById('r-product').textContent = product;
+  document.getElementById('r-review').textContent = `"${review}"`;
+
+  const score = document.getElementById('score');
+  score.style.width = sc + '%';
+  score.textContent = sc + '%';
+
+  document.getElementById('result').classList.add('show');
+
+  data.push({p:product,r:review,s,sc});
+  render();
+
+  e.target.reset();
+});
+</script>
+
+</body>
+</html>
